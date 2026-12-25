@@ -2,11 +2,263 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A cute page for asking Vipra out on a first date!">
+  <meta name="theme-color" content="#ffd0e5">
   <title>For Vipra</title>
-  <meta http-equiv="refresh" content="0; url=./Proposal/">
-  <script>location.replace('./Proposal/');</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    .gradient-background {
+      background: linear-gradient(180deg, #ffd0e5 0%, #ffe8f2 36%, #ffffff 100%);
+      min-height: 100vh;
+    }
+
+    .bounce {
+      animation: bounce 2s ease infinite;
+    }
+
+    @keyframes bounce {
+      0%, 20%, 50%, 80%, 100% {
+        transform: translateY(0);
+      }
+      40% {
+        transform: translateY(-20px);
+      }
+      60% {
+        transform: translateY(-10px);
+      }
+    }
+  </style>
+  <!-- Preload images so transitions feel instant -->
+  <link rel="preload" as="image" href="./Yes/Main start.gif">
+  <link rel="preload" as="image" href="./Yes/woohooo.gif">
+  <link rel="preload" as="image" href="./Yes/Lets go jumping.gif">
+  <link rel="preload" as="image" href="./Yes/Good Choice (food).gif">
+  <link rel="preload" as="image" href="./Yes/funny and best.gif">
+  <link rel="preload" as="image" href="./Yes/end.gif">
+  <link rel="preload" as="image" href="./No/1 Are u sure.gif">
+  <link rel="preload" as="image" href="./No/2 please.gif">
+  <link rel="preload" as="image" href="./No/3 Don't do this.gif">
+  <link rel="preload" as="image" href="./No/4 breaking heart.gif">
+  <link rel="preload" as="image" href="./No/5 I'm gone cry.gif">
+  <link rel="preload" as="image" href="./No/6 bye.gif">
+  <link rel="preload" as="image" href="./No/yes AND no.gif">
 </head>
-<body>
-  <a href="./Proposal/">Click here</a>
+<body class="gradient-background">
+  <main class="flex items-center justify-center h-screen">
+    <section class="flex flex-col items-center p-4">
+      <img
+        id="imageDisplay"
+        src="./Yes/Main start.gif"
+        alt="Main start image"
+        class="rounded-md h-[300px] object-cover"
+      />
+      <h1 id="valentineQuestion" class="text-3xl sm:text-4xl font-bold italic text-[#bd1e59] my-4 text-center max-w-xl leading-snug">
+        Vipra, will you go out on a date with me?
+      </h1>
+      <div id="responseButtons" class="flex gap-4 pt-5 items-center">
+        <button
+          id="yesButton"
+          class="bounce inline-flex items-center justify-center rounded-md text-xl font-medium cursor-pointer px-4 py-2 bg-green-500 text-white transition-all duration-300 ease-in-out hover:bg-green-400 min-h-12 min-w-[75px]"
+        >
+          Yes
+        </button>
+        <button
+          id="noButton"
+          class="inline-flex items-center justify-center whitespace-nowrap rounded-md text-xl font-medium cursor-pointer px-4 py-2 bg-red-500 text-white transition-colors hover:bg-red-700 h-12 min-w-[75px]"
+        >
+          No
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      // DOM references
+      const yesButton = document.getElementById('yesButton');
+      const noButton = document.getElementById('noButton');
+      const imageDisplay = document.getElementById('imageDisplay');
+      const valentineQuestion = document.getElementById('valentineQuestion');
+      const responseButtons = document.getElementById('responseButtons');
+
+      // Configuration
+      const GROWTH_PER_CLICK = 35;
+      const FONT_GROWTH_PER_CLICK = 25;
+      const MAX_NO_CLICKS = 6;
+      const MAX_TOTAL_CLICKS = 9; // any mix of Yes/No clicks before the "can't decide" ending
+      const DEFAULT_YES_HEIGHT = 48;
+      const DEFAULT_YES_WIDTH = 80;
+      const UNDECIDED_IMAGE_PATH = './No/yes AND no.gif';
+      const MAX_YES_WIDTH = 320;  // upper limit for the Yes button box (px)
+      const MAX_YES_HEIGHT = 220;
+
+      const NO_IMAGE_PATHS = [
+        './No/1 Are u sure.gif',
+        './No/2 please.gif',
+        './No/3 Don\'t do this.gif',
+        './No/4 breaking heart.gif',
+        './No/5 I\'m gone cry.gif',
+        './No/6 bye.gif',
+      ];
+
+      const YES_IMAGE_PATHS = [
+        './Yes/woohooo.gif',
+        './Yes/Lets go jumping.gif',
+        './Yes/Good Choice (food).gif',
+        './Yes/funny and best.gif',
+        './Yes/end.gif',
+      ];
+
+      const NO_BUTTON_MESSAGES = [
+        'No',
+        'Are you sure?',
+        'Pretty please?',
+        "Don't do this to me :(",
+        "You're breaking my heart",
+        "I'm gonna cry...",
+      ];
+
+      const YES_BUTTON_MESSAGES = [
+        'Yes',
+        'Woohoo!',
+        "Let's go!!",
+        'Great choice!!',
+        "You're the best and smartest person",
+      ];
+
+      // State
+      let noClickCount = 0;
+      let yesClickCount = 0;
+      let noButtonHeight = 48;
+      let noButtonWidth = 80;
+      let noFontSize = 20;
+      let yesButtonHeight = DEFAULT_YES_HEIGHT;
+      let yesButtonWidth = DEFAULT_YES_WIDTH;
+      let yesFontSize = 20;
+      let lastChoice = null;      // 'yes' or 'no'
+      let totalClicks = 0;
+
+      // Grow the Yes button, but never past the max size or the screen width
+      function growYesButton() {
+        yesButtonHeight = Math.min(yesButtonHeight + GROWTH_PER_CLICK, MAX_YES_HEIGHT);
+        yesButtonWidth = Math.min(yesButtonWidth + GROWTH_PER_CLICK, MAX_YES_WIDTH);
+        yesButton.style.height = `${yesButtonHeight}px`;
+        yesButton.style.width = `${yesButtonWidth}px`;
+        yesButton.style.maxWidth = '90vw';
+      }
+
+      // Put the Yes button back to its normal size
+      function resetYesButtonSize() {
+        yesButtonHeight = DEFAULT_YES_HEIGHT;
+        yesButtonWidth = DEFAULT_YES_WIDTH;
+        yesButton.style.height = `${yesButtonHeight}px`;
+        yesButton.style.width = `${yesButtonWidth}px`;
+      }
+
+      // Called on every click. Counts the click and returns true if she
+      // switched from the other button.
+      function recordClick(choice) {
+        const switched = lastChoice !== null && lastChoice !== choice;
+        lastChoice = choice;
+        totalClicks++;
+        return switched;
+      }
+
+      // Hide the question and both buttons (the page is over)
+      function endPage() {
+        responseButtons.style.display = 'none';
+        valentineQuestion.style.display = 'none';
+      }
+
+      // After 9 clicks in any order with no final answer, show the
+      // "can't decide" gif and stop. Returns true if the page ended.
+      function endIfUndecided() {
+        if (totalClicks < MAX_TOTAL_CLICKS) return false;
+        imageDisplay.src = UNDECIDED_IMAGE_PATH;
+        imageDisplay.alt = 'Cannot decide image';
+        endPage();
+        return true;
+      }
+
+      noButton.addEventListener('click', () => {
+        if (noClickCount >= MAX_NO_CLICKS) return;
+
+        noClickCount++;
+
+        // Update image and alt text
+        imageDisplay.src = NO_IMAGE_PATHS[noClickCount - 1];
+        imageDisplay.alt = 'NO response image';
+        const switchedToNo = recordClick('no');
+
+        // Changed their mind: reset the Yes button back to its default text
+        yesClickCount = 0;
+        yesButton.textContent = YES_BUTTON_MESSAGES[0];
+        // Switching from Yes to No puts the Yes box back to normal size;
+        // more No clicks in a row make it grow again
+        if (switchedToNo) {
+          resetYesButtonSize();
+        } else {
+          growYesButton();
+        }
+
+        // Update "No" button text with increasingly desperate messages
+        noButton.textContent = NO_BUTTON_MESSAGES[noClickCount];
+
+        // After 6 NO clicks, hide buttons and question, show bye image
+        if (noClickCount === MAX_NO_CLICKS) {
+          endPage();
+          return;
+        }
+
+        endIfUndecided();
+      });
+
+      yesButton.addEventListener('click', () => {
+        if (yesClickCount >= YES_IMAGE_PATHS.length) return;
+
+        // Update image and alt text
+        imageDisplay.src = YES_IMAGE_PATHS[yesClickCount];
+        imageDisplay.alt = 'YES celebration image';
+        const switchedToYes = recordClick('yes');
+
+        // Changed their mind: reset the No button back to its default text
+        noClickCount = 0;
+        noButton.textContent = NO_BUTTON_MESSAGES[0];
+        // Switching from No to Yes starts the Yes box from normal size again
+        if (switchedToYes) {
+          resetYesButtonSize();
+        } else {
+          growYesButton();
+        }
+
+        // Update "Yes" button text with happy messages
+        yesClickCount++;
+        if (yesClickCount < YES_BUTTON_MESSAGES.length) {
+          yesButton.textContent = YES_BUTTON_MESSAGES[yesClickCount];
+        }
+
+        // After last YES click, hide buttons and question
+        if (yesClickCount >= YES_IMAGE_PATHS.length) {
+          endPage();
+        } else if (endIfUndecided()) {
+          return; // no confetti for "can't decide"
+        }
+
+
+        // Heart-shaped confetti for a valentine theme
+        const heart = confetti.shapeFromPath({
+          path: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
+        });
+
+        const defaults = { spread: 360, ticks: 100, gravity: 0, decay: 0.94, startVelocity: 20, shapes: [heart], colors: ['#ff69b4', '#ff1493', '#ff6b81', '#e84393'] };
+
+        confetti({ ...defaults, particleCount: 50, scalar: 2 });
+        confetti({ ...defaults, particleCount: 25, scalar: 3 });
+        confetti({ ...defaults, particleCount: 10, scalar: 4 });
+      });
+    })();
+  </script>
 </body>
 </html>
